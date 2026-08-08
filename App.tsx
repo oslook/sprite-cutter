@@ -600,7 +600,7 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
               {texts.switchLanguage}
             </a>
             <a
-              href="https://github.com/developer/sprite-cutter"
+              href="https://github.com/oslook/sprite-cutter"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 hover:text-gray-900 transition-colors"
