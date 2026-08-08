@@ -29,7 +29,7 @@ import {
 } from './utils/imageProcessing';
 import { encodeGif, downloadGif, MAX_FPS } from './utils/gifExport';
 import { useMediaQuery } from './hooks/useMediaQuery';
-import { localePath } from './i18n';
+import { localePath, LANGUAGES, TEXTS } from './i18n';
 import Button from './components/Button';
 import ImageUploader from './components/ImageUploader';
 import PresetInput from './components/PresetInput';
@@ -38,6 +38,7 @@ import LandingSections from './components/LandingSections';
 import GifPreview from './components/GifPreview';
 import TrimControl from './components/TrimControl';
 import BottomSheet from './components/BottomSheet';
+import LanguagePicker from './components/LanguagePicker';
 
 const DEFAULT_CONFIG: SliceConfig = {
   rows: 2,
@@ -301,8 +302,6 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
             1024,
         )
       : 0;
-
-  const otherLang: Language = lang === 'en' ? 'zh' : 'en';
 
   // A single cell is a still image; there is nothing to animate.
   const canAnimate = slicedImages.length > 1;
@@ -585,14 +584,7 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
               <HelpCircle size={22} />
             </button>
 
-            {/* Real links, so each locale is crawlable and shareable. */}
-            <a
-              href={localePath(otherLang)}
-              hrefLang={otherLang}
-              className="px-3 py-2 text-sm font-semibold text-gray-700 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            >
-              {lang === 'en' ? '中文' : 'EN'}
-            </a>
+            <LanguagePicker lang={lang} texts={texts} />
           </div>
         </div>
       </header>
@@ -868,16 +860,9 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
       )}
 
       <footer className="border-t border-gray-200 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-sm text-gray-600 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p>{texts.footerNote}</p>
-          <div className="flex items-center gap-4">
-            <a
-              href={localePath(otherLang)}
-              hrefLang={otherLang}
-              className="hover:text-indigo-700 transition-colors"
-            >
-              {texts.switchLanguage}
-            </a>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-sm text-gray-600 flex flex-col gap-5">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p>{texts.footerNote}</p>
             <a
               href="https://github.com/oslook/sprite-cutter"
               target="_blank"
@@ -888,6 +873,30 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
               GitHub
             </a>
           </div>
+
+          {/* Every locale linked in the footer, so crawlers reach them all
+              without having to open the header menu. */}
+          <nav
+            aria-label={texts.switchLanguage}
+            className="flex flex-wrap items-center justify-center sm:justify-start gap-x-5 gap-y-2 pt-4 border-t border-gray-100"
+          >
+            {LANGUAGES.map((code) => (
+              <a
+                key={code}
+                href={localePath(code)}
+                hrefLang={TEXTS[code].htmlLang}
+                lang={TEXTS[code].htmlLang}
+                aria-current={code === lang ? 'page' : undefined}
+                className={
+                  code === lang
+                    ? 'font-semibold text-indigo-700'
+                    : 'hover:text-indigo-700 transition-colors'
+                }
+              >
+                {TEXTS[code].languageName}
+              </a>
+            ))}
+          </nav>
         </div>
       </footer>
     </div>

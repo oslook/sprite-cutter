@@ -1,4 +1,4 @@
-export type Language = 'en' | 'zh';
+export type Language = 'en' | 'zh' | 'zh-Hant' | 'ja' | 'ko' | 'es';
 
 export type OutputFormat = 'png' | 'jpg';
 
@@ -48,6 +48,8 @@ export interface StepItem {
 export interface Translations {
   /** Locale metadata, used for <html lang>, hreflang and meta tags. */
   htmlLang: string;
+  /** This locale's own name, shown in the language picker. */
+  languageName: string;
   metaTitle: string;
   metaDescription: string;
 

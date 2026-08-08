@@ -2,6 +2,7 @@ import { Translations } from '../types';
 
 const zh: Translations = {
   htmlLang: 'zh-Hans',
+  languageName: '简体中文',
   metaTitle: '图片切分工具 — 在线拆分精灵图与九宫格',
   metaDescription:
     '在浏览器里把精灵图、表情包、九宫格图片切成独立文件。自定义行列、边缘裁切、导出 PNG 或 JPG、合成动图 GIF、一键打包 ZIP。无需上传，无需注册。',

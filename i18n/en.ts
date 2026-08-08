@@ -2,6 +2,7 @@ import { Translations } from '../types';
 
 const en: Translations = {
   htmlLang: 'en',
+  languageName: 'English',
   metaTitle: 'SpriteCutter — Free Online Sprite Sheet Splitter',
   metaDescription:
     'Split sprite sheets, sticker packs and grid images into separate files right in your browser. Custom rows and columns, edge trimming, PNG or JPG, animated GIF export, one-click ZIP. No upload, no signup.',
