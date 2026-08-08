@@ -35,6 +35,7 @@ import PresetInput from './components/PresetInput';
 import HelpModal from './components/HelpModal';
 import LandingSections from './components/LandingSections';
 import GifPreview from './components/GifPreview';
+import TrimControl from './components/TrimControl';
 
 const DEFAULT_CONFIG: SliceConfig = {
   rows: 2,
@@ -298,6 +299,28 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
   const canAnimate = slicedImages.length > 1;
   const gifKb = gifBlob ? Math.round(gifBlob.size / 1024) : 0;
 
+  // Trim is taken off both sides, so half the cell minus a pixel is as far as
+  // it can go before there is nothing left to export.
+  const maxTrimX = geometry
+    ? Math.max(0, Math.floor((geometry.cellWidth - 1) / 2))
+    : 0;
+  const maxTrimY = geometry
+    ? Math.max(0, Math.floor((geometry.cellHeight - 1) / 2))
+    : 0;
+
+  // Denser grids mean smaller cells, which can leave a previously fine trim
+  // value larger than the cell can take — sliceImage would just return
+  // nothing. Pull it back into range instead.
+  useEffect(() => {
+    if (!imageSize) return;
+    setConfig((current) => {
+      const trimX = Math.min(current.trimX, maxTrimX);
+      const trimY = Math.min(current.trimY, maxTrimY);
+      if (trimX === current.trimX && trimY === current.trimY) return current;
+      return { ...current, trimX, trimY };
+    });
+  }, [imageSize, maxTrimX, maxTrimY]);
+
   return (
     <div
       className="min-h-screen flex flex-col bg-gray-50 font-sans"
@@ -474,38 +497,25 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
                         <Scissors size={16} className="text-indigo-600" />
                         {texts.trimSettings}
                       </h3>
-                      <div className="grid grid-cols-2 gap-4">
-                        {(['trimX', 'trimY'] as const).map((key) => (
-                          <div key={key}>
-                            <label
-                              htmlFor={`config-${key}`}
-                              className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2"
-                            >
-                              {key === 'trimX' ? texts.trimX : texts.trimY}
-                            </label>
-                            <div className="relative">
-                              <input
-                                id={`config-${key}`}
-                                type="number"
-                                min={0}
-                                value={config[key]}
-                                onChange={(e) =>
-                                  setConfig({
-                                    ...config,
-                                    [key]: Math.max(
-                                      0,
-                                      parseInt(e.target.value) || 0,
-                                    ),
-                                  })
-                                }
-                                className="w-full pl-3 pr-8 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm font-medium"
-                              />
-                              <span className="absolute right-3 top-2 text-xs text-gray-500">
-                                px
-                              </span>
-                            </div>
-                          </div>
-                        ))}
+                      <div className="space-y-5">
+                        <TrimControl
+                          id="config-trimX"
+                          label={texts.trimX}
+                          value={config.trimX}
+                          max={maxTrimX}
+                          onChange={(val) =>
+                            setConfig({ ...config, trimX: val })
+                          }
+                        />
+                        <TrimControl
+                          id="config-trimY"
+                          label={texts.trimY}
+                          value={config.trimY}
+                          max={maxTrimY}
+                          onChange={(val) =>
+                            setConfig({ ...config, trimY: val })
+                          }
+                        />
                       </div>
                     </div>
 

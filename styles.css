@@ -13,6 +13,19 @@
 }
 
 @layer utilities {
+  /* Touch browsers zoom the page in when a focused field's text is under
+     16px. Bumping the size on coarse pointers avoids that without resorting
+     to user-scalable=no, which would also block deliberate pinch zoom.
+     The attribute selector is doubled to outrank the text-sm utility that
+     sits on most of these inputs. */
+  @media (pointer: coarse) {
+    input[class][class],
+    select[class][class],
+    textarea[class][class] {
+      font-size: 16px;
+    }
+  }
+
   .custom-scrollbar::-webkit-scrollbar,
   ::-webkit-scrollbar {
     width: 8px;
