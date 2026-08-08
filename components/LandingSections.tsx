@@ -11,6 +11,7 @@ import {
   ScanLine,
   Shapes,
   Blocks,
+  Film,
 } from 'lucide-react';
 import { Translations } from '../types';
 
@@ -37,7 +38,7 @@ const LandingSections: React.FC<LandingSectionsProps> = ({ texts }) => (
       >
         {texts.featuresTitle}
       </h2>
-      <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
         {[
           {
             icon: <Grid />,
@@ -56,6 +57,12 @@ const LandingSections: React.FC<LandingSectionsProps> = ({ texts }) => (
             tint: 'bg-green-50 text-green-700',
             title: texts.instantZip,
             desc: texts.instantZipDesc,
+          },
+          {
+            icon: <Film />,
+            tint: 'bg-orange-50 text-orange-700',
+            title: texts.gifExport,
+            desc: texts.gifExportDesc,
           },
         ].map((feature) => (
           <div key={feature.title} className="text-center">

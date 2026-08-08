@@ -4,7 +4,7 @@ const zh: Translations = {
   htmlLang: 'zh-Hans',
   metaTitle: '图片切分工具 — 在线拆分精灵图与九宫格',
   metaDescription:
-    '在浏览器里把精灵图、表情包、九宫格图片切成独立文件。自定义行列、边缘裁切、导出 PNG 或 JPG、一键打包 ZIP。无需上传，无需注册。',
+    '在浏览器里把精灵图、表情包、九宫格图片切成独立文件。自定义行列、边缘裁切、导出 PNG 或 JPG、合成动图 GIF、一键打包 ZIP。无需上传，无需注册。',
 
   title: '图片切分工具',
   subtitle: '快速将拼图或多动作表情包切分为独立图片。',
@@ -33,11 +33,26 @@ const zh: Translations = {
   sliceSize: '每张切片',
   avgSize: '平均',
   heroTitle: '把一张图切成多张独立图片',
-  heroSubtitle: '设定行列、裁掉缝隙、打包下载所有切片。全程在浏览器本地完成。',
+  heroSubtitle:
+    '设定行列、裁掉缝隙、打包下载所有切片，或把整个序列导出为动图 GIF。全程在浏览器本地完成。',
   howToUse: '使用说明',
   gotIt: '知道了，开始使用',
   close: '关闭',
   downloadSlice: '下载这张切片',
+
+  gifSection: '动图 GIF',
+  fps: '每秒帧数',
+  gifLoop: '播放方式',
+  gifLoopForever: '循环',
+  gifLoopOnce: '播放一次',
+  gifPreview: '动画预览',
+  play: '播放',
+  pause: '暂停',
+  generateGif: '生成 GIF',
+  encodingGif: '生成中',
+  downloadGif: '下载 GIF',
+  gifReady: '生成的 GIF',
+  gifNeedsFrames: '至少需要 2 张切片才能合成动画。',
 
   featuresTitle: '功能说明',
   customGrid: '自定义网格',
@@ -49,6 +64,9 @@ const zh: Translations = {
   instantZip: '一键打包',
   instantZipDesc:
     '所有切片按行列编号打包成一个 ZIP，也可以单独下载其中任意一张。',
+  gifExport: '动图 GIF',
+  gifExportDesc:
+    '按任意速度回放所有帧，并把整个序列导出为循环播放的 GIF，透明背景一并保留。',
 
   howToTitle: '四步完成图片切分',
   howToSubtitle: '不用注册，不用安装，不用等待上传。',
@@ -67,7 +85,7 @@ const zh: Translations = {
     },
     {
       title: '下载',
-      desc: '选择 PNG 或 JPG，打包下载全部切片；也可以把鼠标移到某张切片上单独保存。',
+      desc: '选择 PNG 或 JPG，打包下载全部切片；也可以预览动画效果并导出为动图 GIF。',
     },
   ],
 
@@ -105,7 +123,7 @@ const zh: Translations = {
     '切分通过浏览器的 Canvas API 在本地完成。不上传、不存储，也没有服务器可以泄露它。断网状态下这个工具照样能用。',
   formatsTitle: '格式与限制',
   formatsBody:
-    '可读取 PNG、JPG、JPEG、WEBP 和 GIF（仅首帧）。导出 PNG 为无损并保留透明通道，导出 JPG 使用 0.9 质量、文件更小。支持最大 50×50 的网格，超大图片仅受设备内存限制。',
+    '可读取 PNG、JPG、JPEG、WEBP 和 GIF（仅首帧）。导出 PNG 为无损并保留透明通道，导出 JPG 使用 0.9 质量、文件更小。切片还可以合成为动图 GIF —— 注意 GIF 只支持 1-bit 透明，边缘的半透明抗锯齿像素会被处理成全透明或全不透明。支持最大 50×50 的网格，超大图片仅受设备内存限制。',
 
   faqTitle: '常见问题',
   faq: [
@@ -135,7 +153,11 @@ const zh: Translations = {
     },
     {
       q: '可以切分动图 GIF 吗？',
-      a: '只会读取第一帧。如果要拆分动画的每一帧，请先把序列图导出成 PNG 或 JPG。',
+      a: '作为输入时只会读取第一帧。但反过来完全可以：把图切好之后，能直接预览动画效果并导出成一张新的动图 GIF。',
+    },
+    {
+      q: '怎么把精灵图做成动图 GIF？',
+      a: '先设定行列，让每个格子正好是一帧，再选择每秒帧数，然后点「生成 GIF」。帧的播放顺序与阅读顺序一致 —— 从左到右、从上到下，并且可以选择循环播放还是只播一次。',
     },
     {
       q: '需要付费吗？',

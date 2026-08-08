@@ -12,6 +12,12 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, '.') },
   },
+  ssr: {
+    // gifenc predates "exports" and points `main` at a CJS bundle, so Node
+    // would resolve the externalised import to CommonJS and fail on the named
+    // exports. Bundling it in makes the SSR output use its ESM build.
+    noExternal: ['gifenc'],
+  },
   build: {
     ssr: true,
     outDir: 'dist-ssr',

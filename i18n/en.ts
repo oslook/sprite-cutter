@@ -4,7 +4,7 @@ const en: Translations = {
   htmlLang: 'en',
   metaTitle: 'SpriteCutter — Free Online Sprite Sheet Splitter',
   metaDescription:
-    'Split sprite sheets, sticker packs and grid images into separate files right in your browser. Custom rows and columns, edge trimming, PNG or JPG, one-click ZIP. No upload, no signup.',
+    'Split sprite sheets, sticker packs and grid images into separate files right in your browser. Custom rows and columns, edge trimming, PNG or JPG, animated GIF export, one-click ZIP. No upload, no signup.',
 
   title: 'SpriteCutter',
   subtitle: 'Split your sprite sheets into individual images instantly.',
@@ -34,11 +34,25 @@ const en: Translations = {
   avgSize: 'avg',
   heroTitle: 'Split a sprite sheet into separate images',
   heroSubtitle:
-    'Set the grid, trim the gaps, download every frame as a ZIP. Runs entirely in your browser.',
+    'Set the grid, trim the gaps, download every frame as a ZIP or export the sequence as an animated GIF. Runs entirely in your browser.',
   howToUse: 'How to use',
   gotIt: "Got it, let's start",
   close: 'Close',
   downloadSlice: 'Download this slice',
+
+  gifSection: 'Animated GIF',
+  fps: 'Frames per second',
+  gifLoop: 'Playback',
+  gifLoopForever: 'Loop',
+  gifLoopOnce: 'Play once',
+  gifPreview: 'Animation preview',
+  play: 'Play',
+  pause: 'Pause',
+  generateGif: 'Generate GIF',
+  encodingGif: 'Encoding',
+  downloadGif: 'Download GIF',
+  gifReady: 'Generated GIF',
+  gifNeedsFrames: 'Needs at least 2 slices to animate.',
 
   featuresTitle: 'What it does',
   customGrid: 'Custom Grid',
@@ -50,6 +64,9 @@ const en: Translations = {
   instantZip: 'Instant ZIP',
   instantZipDesc:
     'Grab all frames in one archive, named by row and column, or download any single slice on its own.',
+  gifExport: 'Animated GIF',
+  gifExportDesc:
+    'Play the frames back at any speed and export the whole sequence as a looping GIF, transparency included.',
 
   howToTitle: 'How to split an image in four steps',
   howToSubtitle: 'No account, no install, no upload queue.',
@@ -68,7 +85,7 @@ const en: Translations = {
     },
     {
       title: 'Download',
-      desc: 'Choose PNG or JPG, then save everything as a ZIP — or hover any slice to grab it individually.',
+      desc: 'Choose PNG or JPG, then save everything as a ZIP — or preview the frames as an animation and export them as a GIF.',
     },
   ],
 
@@ -106,7 +123,7 @@ const en: Translations = {
     'Slicing happens in the browser using the Canvas API. Nothing is uploaded, nothing is stored, and there is no server to leak it. You can disconnect from the network and the tool keeps working.',
   formatsTitle: 'Formats and limits',
   formatsBody:
-    'Reads PNG, JPG, JPEG, WEBP and GIF (first frame). Exports PNG for lossless output with transparency, or JPG at quality 0.9 for smaller files. Grids up to 50×50 are supported; very large sheets are limited only by your available memory.',
+    'Reads PNG, JPG, JPEG, WEBP and GIF (first frame). Exports PNG for lossless output with transparency, or JPG at quality 0.9 for smaller files. The frames can also be combined into an animated GIF — note that GIF transparency is 1-bit, so soft anti-aliased edges become either fully opaque or fully transparent. Grids up to 50×50 are supported; very large sheets are limited only by your available memory.',
 
   faqTitle: 'Frequently asked questions',
   faq: [
@@ -136,7 +153,11 @@ const en: Translations = {
     },
     {
       q: 'Can I split an animated GIF?',
-      a: 'Only the first frame is read. To split the frames of an animation, export the sheet as a PNG or JPG first.',
+      a: 'Only the first frame is read as input. The reverse works fully though: once a sheet is split, you can play the frames back and export them as a new animated GIF.',
+    },
+    {
+      q: 'How do I turn a sprite sheet into an animated GIF?',
+      a: 'Set the rows and columns so each cell holds one frame, pick a frame rate, then press Generate GIF. Frames play in reading order — left to right, top to bottom — and you can loop the animation or play it once.',
     },
     {
       q: 'Does it cost anything?',

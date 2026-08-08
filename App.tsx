@@ -12,20 +12,29 @@ import {
   RotateCcw,
   Upload,
   AlertTriangle,
+  Film,
 } from 'lucide-react';
-import { Language, SlicedImage, SliceConfig, Translations } from './types';
+import {
+  Language,
+  SlicedImage,
+  SliceConfig,
+  GifConfig,
+  Translations,
+} from './types';
 import {
   sliceImage,
   downloadAsZip,
   releaseSlices,
   getSliceGeometry,
 } from './utils/imageProcessing';
+import { encodeGif, downloadGif, MAX_FPS } from './utils/gifExport';
 import { localePath } from './i18n';
 import Button from './components/Button';
 import ImageUploader from './components/ImageUploader';
 import PresetInput from './components/PresetInput';
 import HelpModal from './components/HelpModal';
 import LandingSections from './components/LandingSections';
+import GifPreview from './components/GifPreview';
 
 const DEFAULT_CONFIG: SliceConfig = {
   rows: 2,
@@ -33,6 +42,11 @@ const DEFAULT_CONFIG: SliceConfig = {
   format: 'png',
   trimX: 0,
   trimY: 0,
+};
+
+const DEFAULT_GIF_CONFIG: GifConfig = {
+  fps: 10,
+  loop: true,
 };
 
 interface AppProps {
@@ -54,15 +68,38 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
   const [error, setError] = useState<string | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
 
+  const [gifConfig, setGifConfig] = useState<GifConfig>(DEFAULT_GIF_CONFIG);
+  const [gifUrl, setGifUrl] = useState<string | null>(null);
+  const [gifBlob, setGifBlob] = useState<Blob | null>(null);
+  const [isEncoding, setIsEncoding] = useState(false);
+  const [gifProgress, setGifProgress] = useState(0);
+  // Only the landing view is prerendered, so reading the media query during
+  // the editor's first render is safe.
+  const [isPlaying, setIsPlaying] = useState(
+    () =>
+      typeof window === 'undefined' ||
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+
   const replaceInputRef = useRef<HTMLInputElement>(null);
   // Slices currently on screen, so we can revoke their blob URLs when a new
   // batch replaces them. Kept in a ref to stay out of the effect's deps.
   const activeSlices = useRef<SlicedImage[]>([]);
+  const activeGifUrl = useRef<string | null>(null);
+  const gifAbortRef = useRef<AbortController | null>(null);
 
   const publishSlices = useCallback((next: SlicedImage[]) => {
     releaseSlices(activeSlices.current);
     activeSlices.current = next;
     setSlicedImages(next);
+  }, []);
+
+  /** Same revoke-then-replace discipline as publishSlices, for the GIF. */
+  const publishGif = useCallback((blob: Blob | null) => {
+    if (activeGifUrl.current) URL.revokeObjectURL(activeGifUrl.current);
+    activeGifUrl.current = blob ? URL.createObjectURL(blob) : null;
+    setGifBlob(blob);
+    setGifUrl(activeGifUrl.current);
   }, []);
 
   // Re-slice whenever the image or grid changes, debounced so typing in the
@@ -103,11 +140,22 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
     };
   }, [imageSrc, config, publishSlices]);
 
+  // Any change to the artwork or the timing makes an already-encoded GIF
+  // stale, so drop it rather than show something that no longer matches the
+  // settings on screen.
+  useEffect(() => {
+    gifAbortRef.current?.abort();
+    publishGif(null);
+    setGifProgress(0);
+  }, [imageSrc, config, gifConfig, publishGif]);
+
   // Release every outstanding blob URL when the app unmounts.
   useEffect(
     () => () => {
       releaseSlices(activeSlices.current);
       activeSlices.current = [];
+      if (activeGifUrl.current) URL.revokeObjectURL(activeGifUrl.current);
+      activeGifUrl.current = null;
     },
     [],
   );
@@ -138,10 +186,12 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
   /** Clears everything and returns to the landing view. */
   const handleStartOver = () => {
     publishSlices([]);
+    publishGif(null);
     setImageFile(null);
     setImageSrc(null);
     setImageSize(null);
     setConfig(DEFAULT_CONFIG);
+    setGifConfig(DEFAULT_GIF_CONFIG);
     setError(null);
   };
 
@@ -149,6 +199,51 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
     if (slicedImages.length === 0) return;
     const base = imageFile?.name.replace(/\.[^.]+$/, '') ?? 'sprites';
     await downloadAsZip(slicedImages, `${base}_slices.zip`);
+  };
+
+  const handleGenerateGif = async () => {
+    if (!imageSrc || slicedImages.length < 2) return;
+
+    gifAbortRef.current?.abort();
+    const controller = new AbortController();
+    gifAbortRef.current = controller;
+
+    setIsEncoding(true);
+    setGifProgress(0);
+    setError(null);
+
+    try {
+      const blob = await encodeGif({
+        imageSrc,
+        rows: config.rows,
+        cols: config.cols,
+        trimX: config.trimX,
+        trimY: config.trimY,
+        fps: gifConfig.fps,
+        loop: gifConfig.loop,
+        signal: controller.signal,
+        onProgress: (done, total) =>
+          setGifProgress(Math.round((done / total) * 100)),
+      });
+      if (controller.signal.aborted) return;
+      publishGif(blob);
+    } catch (e) {
+      // An abort means the settings changed underneath us; the invalidation
+      // effect has already cleared the result.
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      setError(e instanceof Error ? e.message : 'Could not encode the GIF.');
+    } finally {
+      if (gifAbortRef.current === controller) {
+        gifAbortRef.current = null;
+        setIsEncoding(false);
+      }
+    }
+  };
+
+  const handleDownloadGif = () => {
+    if (!gifBlob) return;
+    const base = imageFile?.name.replace(/\.[^.]+$/, '') ?? 'sprites';
+    downloadGif(gifBlob, `${base}_animation.gif`);
   };
 
   const handleReplaceFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -198,6 +293,10 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
       : 0;
 
   const otherLang: Language = lang === 'en' ? 'zh' : 'en';
+
+  // A single cell is a still image; there is nothing to animate.
+  const canAnimate = slicedImages.length > 1;
+  const gifKb = gifBlob ? Math.round(gifBlob.size / 1024) : 0;
 
   return (
     <div
@@ -440,6 +539,91 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
                       </div>
                     </div>
 
+                    <div className="bg-gray-50 p-5 rounded-xl border border-gray-200">
+                      <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <Film size={16} className="text-indigo-600" />
+                        {texts.gifSection}
+                      </h3>
+
+                      <div className="space-y-4">
+                        <PresetInput
+                          label={texts.fps}
+                          value={gifConfig.fps}
+                          onChange={(val) =>
+                            setGifConfig({ ...gifConfig, fps: val })
+                          }
+                          presets={[5, 10, 12, 20]}
+                          min={1}
+                          max={MAX_FPS}
+                        />
+
+                        <div>
+                          <span
+                            className="block text-sm font-medium text-gray-700 mb-3"
+                            id="gif-loop-label"
+                          >
+                            {texts.gifLoop}
+                          </span>
+                          <div
+                            role="group"
+                            aria-labelledby="gif-loop-label"
+                            className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl"
+                          >
+                            {(
+                              [
+                                [true, texts.gifLoopForever],
+                                [false, texts.gifLoopOnce],
+                              ] as const
+                            ).map(([value, label]) => (
+                              <button
+                                key={label}
+                                type="button"
+                                onClick={() =>
+                                  setGifConfig({ ...gifConfig, loop: value })
+                                }
+                                aria-pressed={gifConfig.loop === value}
+                                className={`px-3 py-2 rounded-lg text-sm font-bold transition-colors ${
+                                  gifConfig.loop === value
+                                    ? 'bg-white text-indigo-700 shadow-sm'
+                                    : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <Button
+                          onClick={handleGenerateGif}
+                          variant="secondary"
+                          fullWidth
+                          disabled={!canAnimate || isProcessing || isEncoding}
+                          icon={<Film size={18} />}
+                        >
+                          {isEncoding
+                            ? `${texts.encodingGif} ${gifProgress}%`
+                            : texts.generateGif}
+                        </Button>
+
+                        {!canAnimate && (
+                          <p className="text-xs text-gray-500 text-center">
+                            {texts.gifNeedsFrames}
+                          </p>
+                        )}
+
+                        {gifBlob && !isEncoding && (
+                          <Button
+                            onClick={handleDownloadGif}
+                            fullWidth
+                            icon={<Download size={18} />}
+                          >
+                            {texts.downloadGif} · {gifKb} KB
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
                     <Button
                       onClick={handleDownload}
                       fullWidth
@@ -527,6 +711,42 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
                     </p>
                   )}
                 </section>
+
+                {canAnimate && (
+                  <section className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+                    <h2 className="font-semibold text-gray-900 flex items-center gap-2 mb-4">
+                      <Film size={18} className="text-indigo-600" />
+                      {texts.gifPreview}
+                    </h2>
+
+                    <div
+                      className={`grid gap-6 ${gifUrl ? 'sm:grid-cols-2' : 'max-w-xs'}`}
+                    >
+                      <GifPreview
+                        frames={slicedImages}
+                        fps={gifConfig.fps}
+                        isPlaying={isPlaying}
+                        onTogglePlay={() => setIsPlaying((playing) => !playing)}
+                        texts={texts}
+                      />
+
+                      {gifUrl && (
+                        <div className="flex flex-col gap-3">
+                          <div className="bg-checkerboard rounded-xl border border-gray-200 aspect-square max-h-[280px] relative overflow-hidden">
+                            <img
+                              src={gifUrl}
+                              alt={texts.gifReady}
+                              className="absolute inset-0 w-full h-full object-contain p-2"
+                            />
+                          </div>
+                          <p className="text-xs text-gray-600">
+                            {texts.gifReady} · {gifKb} KB
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                )}
 
                 <section className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
                   <div className="flex items-center justify-between mb-4 gap-3">

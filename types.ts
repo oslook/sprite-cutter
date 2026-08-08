@@ -17,6 +17,16 @@ export interface SlicedImage {
   fileName: string;
 }
 
+/**
+ * Animation settings. Deliberately separate from SliceConfig: that one is a
+ * dependency of the debounced re-slice effect, so folding fps in here would
+ * re-cut every cell on each keystroke in the frame rate field.
+ */
+export interface GifConfig {
+  fps: number;
+  loop: boolean;
+}
+
 /** A single question/answer pair rendered into the FAQ section. */
 export interface FaqItem {
   q: string;
@@ -74,6 +84,21 @@ export interface Translations {
   close: string;
   downloadSlice: string;
 
+  /** Animated GIF export. */
+  gifSection: string;
+  fps: string;
+  gifLoop: string;
+  gifLoopForever: string;
+  gifLoopOnce: string;
+  gifPreview: string;
+  play: string;
+  pause: string;
+  generateGif: string;
+  encodingGif: string;
+  downloadGif: string;
+  gifReady: string;
+  gifNeedsFrames: string;
+
   /** Landing page sections. */
   featuresTitle: string;
   customGrid: string;
@@ -82,6 +107,8 @@ export interface Translations {
   smartTrimmingDesc: string;
   instantZip: string;
   instantZipDesc: string;
+  gifExport: string;
+  gifExportDesc: string;
 
   howToTitle: string;
   howToSubtitle: string;

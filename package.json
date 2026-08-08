@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "file-saver": "^2.0.5",
+    "gifenc": "^1.0.3",
     "jszip": "^3.10.1",
     "lucide-react": "^0.555.0",
     "react": "^19.2.0",
