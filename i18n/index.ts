@@ -1,0 +1,26 @@
+import { Language, Translations } from '../types';
+import en from './en';
+import zh from './zh';
+
+export const DEFAULT_LANGUAGE: Language = 'en';
+
+export const LANGUAGES: Language[] = ['en', 'zh'];
+
+export const TEXTS: Record<Language, Translations> = { en, zh };
+
+/**
+ * Path prefix for a locale. English is served from the root so existing
+ * links keep working; every other locale gets its own subdirectory.
+ */
+export const localePath = (lang: Language): string =>
+  lang === DEFAULT_LANGUAGE ? '/' : `/${lang}/`;
+
+/** Derives the locale from a pathname such as `/zh/` or `/`. */
+export const languageFromPath = (pathname: string): Language => {
+  const segment = pathname.split('/').filter(Boolean)[0];
+  return LANGUAGES.includes(segment as Language)
+    ? (segment as Language)
+    : DEFAULT_LANGUAGE;
+};
+
+export { en, zh };

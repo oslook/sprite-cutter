@@ -1,7 +1,41 @@
-
 import JSZip from 'jszip';
 import FileSaver from 'file-saver';
 import { SlicedImage, OutputFormat } from '../types';
+
+/**
+ * Cell geometry for a grid. Kept in one place so the preview overlay and the
+ * canvas export agree on the same integer pixel values — computing them
+ * separately used to drift by a pixel on sheets that do not divide evenly.
+ */
+export interface SliceGeometry {
+  cellWidth: number;
+  cellHeight: number;
+  outputWidth: number;
+  outputHeight: number;
+}
+
+export const getSliceGeometry = (
+  imageWidth: number,
+  imageHeight: number,
+  rows: number,
+  cols: number,
+  trimX: number,
+  trimY: number,
+): SliceGeometry => {
+  const cellWidth = Math.floor(imageWidth / Math.max(1, cols));
+  const cellHeight = Math.floor(imageHeight / Math.max(1, rows));
+  return {
+    cellWidth,
+    cellHeight,
+    outputWidth: Math.max(0, cellWidth - trimX * 2),
+    outputHeight: Math.max(0, cellHeight - trimY * 2),
+  };
+};
+
+/** Releases the blob URLs held by a batch of slices. */
+export const releaseSlices = (images: SlicedImage[]): void => {
+  images.forEach((img) => URL.revokeObjectURL(img.url));
+};
 
 export const sliceImage = async (
   imageSrc: string,
@@ -9,86 +43,108 @@ export const sliceImage = async (
   cols: number,
   format: OutputFormat,
   trimX: number = 0,
-  trimY: number = 0
+  trimY: number = 0,
+  signal?: AbortSignal,
 ): Promise<SlicedImage[]> => {
-  return new Promise((resolve, reject) => {
-    // Basic validation to prevent errors if input is cleared (0)
-    if (!rows || rows < 1 || !cols || cols < 1) {
-        resolve([]);
-        return;
+  const img = await loadImage(imageSrc);
+
+  if (!rows || rows < 1 || !cols || cols < 1) return [];
+
+  const { cellWidth, cellHeight, outputWidth, outputHeight } = getSliceGeometry(
+    img.width,
+    img.height,
+    rows,
+    cols,
+    trimX,
+    trimY,
+  );
+
+  if (outputWidth <= 0 || outputHeight <= 0) return [];
+
+  const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
+  const ext = format === 'png' ? '.png' : '.jpg';
+
+  // One reusable canvas: allocating 64 of them for a dense grid is wasteful,
+  // and toBlob is awaited per cell anyway.
+  const canvas = document.createElement('canvas');
+  canvas.width = outputWidth;
+  canvas.height = outputHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return [];
+
+  const slices: SlicedImage[] = [];
+  let idCounter = 0;
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (signal?.aborted) {
+        // Caller moved on; drop what we produced so far rather than leak it.
+        releaseSlices(slices);
+        return [];
+      }
+
+      const id = idCounter++;
+      ctx.clearRect(0, 0, outputWidth, outputHeight);
+
+      if (format === 'jpg') {
+        // JPEG has no alpha; without this transparent pixels turn black.
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, outputWidth, outputHeight);
+      }
+
+      ctx.drawImage(
+        img,
+        x * cellWidth + trimX,
+        y * cellHeight + trimY,
+        outputWidth,
+        outputHeight,
+        0,
+        0,
+        outputWidth,
+        outputHeight,
+      );
+
+      const blob = await canvasToBlob(canvas, mimeType);
+      if (!blob) continue;
+
+      slices.push({
+        id,
+        url: URL.createObjectURL(blob),
+        blob,
+        fileName: `slice_${y}_${x}${ext}`,
+      });
     }
+  }
 
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    
-    // Better implementation of the loop handling
-    img.onload = async () => {
-       const pieceWidth = img.width / cols;
-       const pieceHeight = img.height / rows;
-       const promises: Promise<SlicedImage | null>[] = [];
-       let idCounter = 0;
+  if (signal?.aborted) {
+    releaseSlices(slices);
+    return [];
+  }
 
-       for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const currentId = idCounter++;
-          
-          const sX = x * pieceWidth + trimX;
-          const sY = y * pieceHeight + trimY;
-          const sW = pieceWidth - (trimX * 2);
-          const sH = pieceHeight - (trimY * 2);
-
-          if (sW <= 0 || sH <= 0) {
-            promises.push(Promise.resolve(null));
-            continue;
-          }
-
-          const p = new Promise<SlicedImage | null>((res) => {
-              const canvas = document.createElement('canvas');
-              canvas.width = sW;
-              canvas.height = sH;
-              const ctx = canvas.getContext('2d');
-              if (!ctx) { res(null); return; }
-
-              ctx.drawImage(img, sX, sY, sW, sH, 0, 0, sW, sH);
-              
-              const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
-              const ext = format === 'png' ? '.png' : '.jpg';
-
-              canvas.toBlob((blob) => {
-                if (blob) {
-                  res({
-                    id: currentId,
-                    url: URL.createObjectURL(blob),
-                    blob,
-                    fileName: `slice_${y}_${x}${ext}`
-                  });
-                } else {
-                  res(null);
-                }
-              }, mimeType, 0.9);
-          });
-          promises.push(p);
-        }
-       }
-
-       try {
-         const results = await Promise.all(promises);
-         const validImages = results.filter((i): i is SlicedImage => i !== null);
-         validImages.sort((a, b) => a.id - b.id);
-         resolve(validImages);
-       } catch (e) {
-         reject(e);
-       }
-    };
-
-    img.onerror = (err) => reject(err);
-    img.src = imageSrc;
-  });
+  return slices;
 };
 
-export const downloadAsZip = async (images: SlicedImage[], zipName: string = 'sprites.zip') => {
+const loadImage = (src: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Could not decode this image file.'));
+    img.src = src;
+  });
+
+const canvasToBlob = (
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+): Promise<Blob | null> =>
+  new Promise((resolve) => canvas.toBlob(resolve, mimeType, 0.9));
+
+export const downloadAsZip = async (
+  images: SlicedImage[],
+  zipName: string = 'sprites.zip',
+) => {
   const zip = new JSZip();
-  const folder = zip.folder("slices");
+  const folder = zip.folder('slices');
 
   if (!folder) return;
 
@@ -96,8 +152,8 @@ export const downloadAsZip = async (images: SlicedImage[], zipName: string = 'sp
     folder.file(img.fileName, img.blob);
   });
 
-  const content = await zip.generateAsync({ type: "blob" });
-  
+  const content = await zip.generateAsync({ type: 'blob' });
+
   // Handle different export patterns for file-saver
   const save = (FileSaver as any).saveAs || FileSaver;
   save(content, zipName);

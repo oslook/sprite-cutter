@@ -1,90 +1,135 @@
-# SpriteCutter - Intelligent Image Slicing Tool
-![example](https://github.com/user-attachments/assets/fef0f72d-ed22-420f-8a8f-2988ed2a7e27)
+# SpriteCutter — Image Slicing Tool
 
-SpriteCutter is a powerful, browser-based tool designed to split sprite sheets, sticker packs, and multi-action images into individual files. With a focus on user experience, it offers real-time previews, smart trimming capabilities, and instant batch downloads.
+Split sprite sheets, sticker packs, and grid images into individual files.
+Everything runs in the browser via the Canvas API — no upload, no server, no
+account.
 
-## 🚀 Features
+Available in English (`/`) and Simplified Chinese (`/zh/`).
 
-- **Visual Slicing**: Upload any image and instantly see a grid overlay. Real-time updates as you adjust rows and columns.
-- **Smart Trimming**: Automatically crop pixels from the edges of each slice to remove unwanted grid lines or padding.
-- **Batch Export**: Download all generated slices as a single, organized ZIP file with one click.
-- **Format Control**: Export slices as high-quality PNGs (transparency supported) or optimized JPGs.
-- **Privacy First**: All image processing happens locally in your browser. No images are ever uploaded to a server.
-- **Responsive Design**: Fully responsive interface built with Tailwind CSS, optimized for both desktop and mobile use.
-- **Multilingual Support**: Built-in support for English and Chinese (Simplified) interfaces.
+## Features
 
-## 🛠️ Tech Stack
+- **Visual slicing** — grid overlay on the source image, updated live as you
+  change rows and columns.
+- **Edge trimming** — crop a fixed number of pixels from every cell to drop
+  dividing lines or padding. A red dashed guide shows what will be kept.
+- **Batch export** — download every slice as one ZIP, or grab an individual
+  slice on hover.
+- **Format control** — PNG (lossless, keeps transparency) or JPG (quality 0.9,
+  transparent areas filled white).
+- **Local processing** — images never leave the device.
+- **Two locales with their own URLs** — each is prerendered to static HTML with
+  its own `lang`, title, description, canonical and hreflang tags.
 
-- **Frontend Framework**: [React 19](https://react.dev/)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
-- **Language**: [TypeScript](https://www.typescriptlang.org/)
-- **Icons**: [Lucide React](https://lucide.dev/)
-- **Core Libraries**:
-  - [`jszip`](https://stuk.github.io/jszip/): For generating ZIP archives in the browser.
-  - [`file-saver`](https://github.com/eligrey/FileSaver.js/): For triggering file downloads.
+## Tech stack
 
-## 📦 Getting Started
+- [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
+- [Vite 6](https://vite.dev/) — client build plus an SSR pass used for prerendering
+- [Tailwind CSS 3](https://tailwindcss.com/) — compiled at build time
+- [Lucide React](https://lucide.dev/) for icons
+- [`jszip`](https://stuk.github.io/jszip/) and
+  [`file-saver`](https://github.com/eligrey/FileSaver.js/) for the ZIP export
 
-This project is built as a standard React application.
+## Getting started
 
-### Prerequisites
-- Node.js (v16 or higher)
-- npm or yarn
+Requires Node.js 20 or newer (the build uses `node --env-file-if-exists`).
 
-### Installation
+```bash
+npm install
+npm run dev
+```
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/oslook/sprite-cutter.git
-   cd sprite-cutter
-   ```
+Open http://localhost:3000. The dev server serves English at `/` and Chinese at
+`/zh/`.
 
-2. **Install dependencies**
-   ```bash
-   npm install
-   # or
-   yarn install
-   ```
+## Building
 
-3. **Start the development server**
-   ```bash
-   npm start
-   # or
-   yarn start
-   ```
-   Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+`SITE_URL` is required: it is the origin used to generate canonical, hreflang
+and sitemap URLs. The build fails rather than emit tags pointing at the wrong
+host.
 
-## 📖 How to Use
+```bash
+cp .env.example .env      # then edit SITE_URL
+npm run build
+```
 
-1. **Upload Image**: Drag and drop your sprite sheet or image file onto the upload area.
-2. **Configure Grid**:
-   - Use the **Rows** and **Columns** presets (or type a custom number) to define your grid.
-   - The preview will update instantly to show how the image will be divided.
-3. **Refine Slices**:
-   - If your sprite sheet has grid lines or spacing between items, use the **Trim Settings**.
-   - Adjust **Horizontal (X)** and **Vertical (Y)** trim values to crop pixels from the edges of each cell.
-   - The red dashed box in the preview shows exactly what will be kept.
-4. **Download**:
-   - Choose your output format (PNG or JPG).
-   - Click **Download All as ZIP** to save your files.
+or inline:
 
-## 📂 Project Structure
+```bash
+SITE_URL=https://example.com npm run build
+```
+
+`npm run build` runs three steps:
+
+1. `vite build` — client bundle into `dist/`, leaving `<!--app-html-->` and the
+   `<!--seo-start-->` / `<!--seo-end-->` markers in `dist/index.html`.
+2. `vite build --config vite.config.ssr.ts` — renders `entry-server.tsx` and the
+   locale data into `dist-ssr/` (a build artifact, removed afterwards).
+3. `node scripts/prerender.mjs` — renders the landing view for each locale,
+   swaps in the per-locale head, and writes `dist/index.html`,
+   `dist/zh/index.html`, `sitemap.xml` and `robots.txt`.
+
+Other scripts:
+
+```bash
+npm run typecheck    # tsc --noEmit
+npm run preview      # serve dist/ locally
+npm run build:client # client bundle only, no prerender
+```
+
+## Deploying
+
+`wrangler.toml` publishes `./dist` as Cloudflare static assets:
+
+```bash
+npx wrangler deploy
+```
+
+> Not yet verified end to end on Cloudflare. In particular, confirm that
+> `/zh/` resolves to `dist/zh/index.html` under your assets configuration.
+
+## Adding a locale
+
+1. Add the language code to `Language` in `types.ts`.
+2. Create `i18n/<code>.ts` implementing `Translations` (the compiler will list
+   anything missing).
+3. Register it in `i18n/index.ts` — `LANGUAGES` and `TEXTS`.
+
+`localePath()` keeps `DEFAULT_LANGUAGE` at the root and gives every other
+locale its own directory. Routing, prerendering, hreflang and the sitemap all
+derive from that list, so no other file needs touching.
+
+## Project structure
 
 ```
-├── components/          # Reusable UI components
-│   ├── Button.tsx       # Standard button component
-│   ├── HelpModal.tsx    # Usage instructions modal
-│   ├── ImageUploader.tsx# Drag-and-drop file input
-│   └── PresetInput.tsx  # Numeric input with quick-select presets
+├── components/
+│   ├── Button.tsx           # Shared button
+│   ├── HelpModal.tsx        # Steps dialog (Esc to close, focus-trapped)
+│   ├── ImageUploader.tsx    # Drag-and-drop / keyboard-accessible file input
+│   ├── LandingSections.tsx  # Features, how-to, use cases, privacy, FAQ
+│   └── PresetInput.tsx      # Numeric input with quick-select presets
+├── i18n/
+│   ├── en.ts                # English copy
+│   ├── zh.ts                # Simplified Chinese copy
+│   └── index.ts             # Locale list, path helpers
+├── scripts/
+│   └── prerender.mjs        # Per-locale HTML, sitemap.xml, robots.txt
 ├── utils/
-│   └── imageProcessing.ts # Core logic for canvas slicing and zipping
-├── App.tsx              # Main application controller
-├── constants.ts         # Configuration and Translation strings
-├── types.ts             # TypeScript interfaces
-├── index.html           # Entry HTML
-└── index.tsx            # React root
+│   └── imageProcessing.ts   # Canvas slicing, blob lifecycle, ZIP export
+├── App.tsx                  # Application shell and editor
+├── entry-server.tsx         # SSR entry used by the prerender step
+├── index.tsx                # Client entry (hydrates the prerendered shell)
+├── index.html               # Template with SEO and app markers
+├── styles.css               # Tailwind layers and global styles
+├── types.ts                 # Shared interfaces
+├── tailwind.config.js
+├── vite.config.ts           # Client build
+└── vite.config.ssr.ts       # SSR build for prerendering
 ```
 
-## 📄 License
+## Notes
 
-This project is open source and available under the [MIT License](LICENSE).
+- Slice files are named `slice_<row>_<col>` counting from zero, inside a
+  `slices/` folder in the ZIP.
+- Cells are computed with `Math.floor`, so sheets whose dimensions do not divide
+  evenly lose the remainder at the right and bottom edges.
+- Animated GIFs are read as a single frame.
