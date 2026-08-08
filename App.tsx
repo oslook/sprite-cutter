@@ -28,6 +28,7 @@ import {
   getSliceGeometry,
 } from './utils/imageProcessing';
 import { encodeGif, downloadGif, MAX_FPS } from './utils/gifExport';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import { localePath } from './i18n';
 import Button from './components/Button';
 import ImageUploader from './components/ImageUploader';
@@ -36,6 +37,7 @@ import HelpModal from './components/HelpModal';
 import LandingSections from './components/LandingSections';
 import GifPreview from './components/GifPreview';
 import TrimControl from './components/TrimControl';
+import BottomSheet from './components/BottomSheet';
 
 const DEFAULT_CONFIG: SliceConfig = {
   rows: 2,
@@ -68,6 +70,13 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
   const [showHelp, setShowHelp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+
+  // The sheet is a small-screen affordance. Hiding it with CSS alone would
+  // leave it mounted on desktop, where it locks page scrolling for a panel
+  // nobody can see — so gate it on the same breakpoint Tailwind's lg uses.
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const isSheetOpen = showSettings && !isDesktop;
 
   const [gifConfig, setGifConfig] = useState<GifConfig>(DEFAULT_GIF_CONFIG);
   const [gifUrl, setGifUrl] = useState<string | null>(null);
@@ -321,6 +330,171 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
     });
   }, [imageSize, maxTrimX, maxTrimY]);
 
+  // Shared by the desktop sidebar and the mobile bottom sheet, so the two
+  // cannot drift apart.
+  const settingsBody = (
+    <>
+      <div className="grid grid-cols-2 gap-5">
+        <PresetInput
+          label={texts.cols}
+          value={config.cols}
+          onChange={(val) => setConfig({ ...config, cols: val })}
+          presets={[2, 3, 4, 6]}
+        />
+        <PresetInput
+          label={texts.rows}
+          value={config.rows}
+          onChange={(val) => setConfig({ ...config, rows: val })}
+          presets={[2, 3, 4, 5]}
+        />
+      </div>
+
+      <div className="bg-gray-50 p-5 rounded-xl border border-gray-200">
+        <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
+          <Scissors size={16} className="text-indigo-600" />
+          {texts.trimSettings}
+        </h3>
+        <div className="space-y-5">
+          <TrimControl
+            id="config-trimX"
+            label={texts.trimX}
+            value={config.trimX}
+            max={maxTrimX}
+            onChange={(val) => setConfig({ ...config, trimX: val })}
+          />
+          <TrimControl
+            id="config-trimY"
+            label={texts.trimY}
+            value={config.trimY}
+            max={maxTrimY}
+            onChange={(val) => setConfig({ ...config, trimY: val })}
+          />
+        </div>
+      </div>
+
+      <div>
+        <span
+          className="block text-sm font-medium text-gray-700 mb-3"
+          id="format-label"
+        >
+          {texts.format}
+        </span>
+        <div
+          role="group"
+          aria-labelledby="format-label"
+          className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl"
+        >
+          {(['png', 'jpg'] as const).map((fmt) => (
+            <button
+              key={fmt}
+              type="button"
+              onClick={() => setConfig({ ...config, format: fmt })}
+              aria-pressed={config.format === fmt}
+              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
+                config.format === fmt
+                  ? 'bg-white text-indigo-700 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              {fmt.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-gray-50 p-5 rounded-xl border border-gray-200">
+        <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
+          <Film size={16} className="text-indigo-600" />
+          {texts.gifSection}
+        </h3>
+
+        <div className="space-y-4">
+          <PresetInput
+            label={texts.fps}
+            value={gifConfig.fps}
+            onChange={(val) => setGifConfig({ ...gifConfig, fps: val })}
+            presets={[5, 10, 12, 20]}
+            min={1}
+            max={MAX_FPS}
+          />
+
+          <div>
+            <span
+              className="block text-sm font-medium text-gray-700 mb-3"
+              id="gif-loop-label"
+            >
+              {texts.gifLoop}
+            </span>
+            <div
+              role="group"
+              aria-labelledby="gif-loop-label"
+              className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl"
+            >
+              {(
+                [
+                  [true, texts.gifLoopForever],
+                  [false, texts.gifLoopOnce],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setGifConfig({ ...gifConfig, loop: value })}
+                  aria-pressed={gifConfig.loop === value}
+                  className={`px-3 py-2 rounded-lg text-sm font-bold transition-colors ${
+                    gifConfig.loop === value
+                      ? 'bg-white text-indigo-700 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Button
+            onClick={handleGenerateGif}
+            variant="secondary"
+            fullWidth
+            disabled={!canAnimate || isProcessing || isEncoding}
+            icon={<Film size={18} />}
+          >
+            {isEncoding
+              ? `${texts.encodingGif} ${gifProgress}%`
+              : texts.generateGif}
+          </Button>
+
+          {!canAnimate && (
+            <p className="text-xs text-gray-500 text-center">
+              {texts.gifNeedsFrames}
+            </p>
+          )}
+
+          {gifBlob && !isEncoding && (
+            <Button
+              onClick={handleDownloadGif}
+              fullWidth
+              icon={<Download size={18} />}
+            >
+              {texts.downloadGif} · {gifKb} KB
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <Button
+        onClick={handleDownload}
+        fullWidth
+        disabled={slicedImages.length === 0 || isProcessing}
+        icon={<Download size={20} />}
+        className="h-12 text-base"
+      >
+        {texts.downloadAll}
+      </Button>
+    </>
+  );
+
   return (
     <div
       className="min-h-screen flex flex-col bg-gray-50 font-sans"
@@ -333,6 +507,24 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
         onClose={() => setShowHelp(false)}
         texts={texts}
       />
+
+      <BottomSheet
+        isOpen={isSheetOpen}
+        onClose={() => setShowSettings(false)}
+        title={texts.settings}
+        closeLabel={texts.close}
+      >
+        <div className="flex justify-end mb-4">
+          <button
+            type="button"
+            onClick={() => setConfig(DEFAULT_CONFIG)}
+            className="text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 px-2.5 py-1.5 rounded-md transition-colors"
+          >
+            {texts.reset}
+          </button>
+        </div>
+        <div className="space-y-7">{settingsBody}</div>
+      </BottomSheet>
 
       {/* Drop-to-replace affordance */}
       {isDraggingOver && (
@@ -458,9 +650,10 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Controls come first in the DOM so mobile gets the knobs and
-                  the download button without scrolling past the preview. */}
-              <div className="lg:col-span-4 lg:order-2">
+              {/* Desktop keeps the settings in a sticky sidebar. Below lg the
+                  same controls live in the bottom sheet instead: they run
+                  taller than a phone viewport and would bury the preview. */}
+              <div className="hidden lg:block lg:col-span-4 lg:order-2">
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 lg:sticky lg:top-24">
                   <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
                     <h2 className="font-semibold text-gray-900 flex items-center gap-2">
@@ -476,174 +669,7 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
                     </button>
                   </div>
 
-                  <div className="space-y-7">
-                    <div className="grid grid-cols-2 gap-5">
-                      <PresetInput
-                        label={texts.cols}
-                        value={config.cols}
-                        onChange={(val) => setConfig({ ...config, cols: val })}
-                        presets={[2, 3, 4, 6]}
-                      />
-                      <PresetInput
-                        label={texts.rows}
-                        value={config.rows}
-                        onChange={(val) => setConfig({ ...config, rows: val })}
-                        presets={[2, 3, 4, 5]}
-                      />
-                    </div>
-
-                    <div className="bg-gray-50 p-5 rounded-xl border border-gray-200">
-                      <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                        <Scissors size={16} className="text-indigo-600" />
-                        {texts.trimSettings}
-                      </h3>
-                      <div className="space-y-5">
-                        <TrimControl
-                          id="config-trimX"
-                          label={texts.trimX}
-                          value={config.trimX}
-                          max={maxTrimX}
-                          onChange={(val) =>
-                            setConfig({ ...config, trimX: val })
-                          }
-                        />
-                        <TrimControl
-                          id="config-trimY"
-                          label={texts.trimY}
-                          value={config.trimY}
-                          max={maxTrimY}
-                          onChange={(val) =>
-                            setConfig({ ...config, trimY: val })
-                          }
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <span
-                        className="block text-sm font-medium text-gray-700 mb-3"
-                        id="format-label"
-                      >
-                        {texts.format}
-                      </span>
-                      <div
-                        role="group"
-                        aria-labelledby="format-label"
-                        className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl"
-                      >
-                        {(['png', 'jpg'] as const).map((fmt) => (
-                          <button
-                            key={fmt}
-                            type="button"
-                            onClick={() => setConfig({ ...config, format: fmt })}
-                            aria-pressed={config.format === fmt}
-                            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
-                              config.format === fmt
-                                ? 'bg-white text-indigo-700 shadow-sm'
-                                : 'text-gray-600 hover:text-gray-900'
-                            }`}
-                          >
-                            {fmt.toUpperCase()}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="bg-gray-50 p-5 rounded-xl border border-gray-200">
-                      <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                        <Film size={16} className="text-indigo-600" />
-                        {texts.gifSection}
-                      </h3>
-
-                      <div className="space-y-4">
-                        <PresetInput
-                          label={texts.fps}
-                          value={gifConfig.fps}
-                          onChange={(val) =>
-                            setGifConfig({ ...gifConfig, fps: val })
-                          }
-                          presets={[5, 10, 12, 20]}
-                          min={1}
-                          max={MAX_FPS}
-                        />
-
-                        <div>
-                          <span
-                            className="block text-sm font-medium text-gray-700 mb-3"
-                            id="gif-loop-label"
-                          >
-                            {texts.gifLoop}
-                          </span>
-                          <div
-                            role="group"
-                            aria-labelledby="gif-loop-label"
-                            className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl"
-                          >
-                            {(
-                              [
-                                [true, texts.gifLoopForever],
-                                [false, texts.gifLoopOnce],
-                              ] as const
-                            ).map(([value, label]) => (
-                              <button
-                                key={label}
-                                type="button"
-                                onClick={() =>
-                                  setGifConfig({ ...gifConfig, loop: value })
-                                }
-                                aria-pressed={gifConfig.loop === value}
-                                className={`px-3 py-2 rounded-lg text-sm font-bold transition-colors ${
-                                  gifConfig.loop === value
-                                    ? 'bg-white text-indigo-700 shadow-sm'
-                                    : 'text-gray-600 hover:text-gray-900'
-                                }`}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <Button
-                          onClick={handleGenerateGif}
-                          variant="secondary"
-                          fullWidth
-                          disabled={!canAnimate || isProcessing || isEncoding}
-                          icon={<Film size={18} />}
-                        >
-                          {isEncoding
-                            ? `${texts.encodingGif} ${gifProgress}%`
-                            : texts.generateGif}
-                        </Button>
-
-                        {!canAnimate && (
-                          <p className="text-xs text-gray-500 text-center">
-                            {texts.gifNeedsFrames}
-                          </p>
-                        )}
-
-                        {gifBlob && !isEncoding && (
-                          <Button
-                            onClick={handleDownloadGif}
-                            fullWidth
-                            icon={<Download size={18} />}
-                          >
-                            {texts.downloadGif} · {gifKb} KB
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-
-                    <Button
-                      onClick={handleDownload}
-                      fullWidth
-                      disabled={slicedImages.length === 0 || isProcessing}
-                      icon={<Download size={20} />}
-                      className="h-12 text-base"
-                    >
-                      {texts.downloadAll}
-                    </Button>
-                  </div>
+                  <div className="space-y-7">{settingsBody}</div>
                 </div>
               </div>
 
@@ -817,6 +843,29 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
           </div>
         )}
       </main>
+
+      {/* Small-screen action bar: the settings live behind it, and the ZIP
+          download stays reachable without scrolling to the end. */}
+      {imageSrc && (
+        <div className="lg:hidden sticky bottom-0 z-30 bg-white/95 backdrop-blur-md border-t border-gray-200 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-3">
+          <Button
+            onClick={() => setShowSettings(true)}
+            variant="secondary"
+            icon={<Settings2 size={18} />}
+            className="flex-1 h-12"
+          >
+            {texts.settings}
+          </Button>
+          <Button
+            onClick={handleDownload}
+            disabled={slicedImages.length === 0 || isProcessing}
+            icon={<Download size={18} />}
+            className="flex-1 h-12"
+          >
+            {texts.downloadAll}
+          </Button>
+        </div>
+      )}
 
       <footer className="border-t border-gray-200 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-sm text-gray-600 flex flex-col sm:flex-row items-center justify-between gap-3">
