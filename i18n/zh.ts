@@ -20,6 +20,8 @@ const zh: Translations = {
   trimY: '垂直',
   slicePreview: '切片预览',
   downloadAll: '打包下载 ZIP',
+  settingsShort: '设置',
+  downloadAllShort: '下载 ZIP',
   reset: '重置',
   replaceImage: '换一张图',
   startOver: '重新开始',

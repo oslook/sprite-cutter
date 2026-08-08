@@ -65,6 +65,9 @@ export interface Translations {
   trimY: string;
   slicePreview: string;
   downloadAll: string;
+  /** Shorter forms for the mobile action bar, where two buttons share a row. */
+  settingsShort: string;
+  downloadAllShort: string;
   reset: string;
   replaceImage: string;
   startOver: string;

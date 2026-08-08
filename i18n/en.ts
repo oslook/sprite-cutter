@@ -20,6 +20,8 @@ const en: Translations = {
   trimY: 'Vertical',
   slicePreview: 'Preview Slices',
   downloadAll: 'Download All as ZIP',
+  settingsShort: 'Settings',
+  downloadAllShort: 'Download ZIP',
   reset: 'Reset',
   replaceImage: 'Replace image',
   startOver: 'Start over',

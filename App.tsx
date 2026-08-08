@@ -852,17 +852,17 @@ const App: React.FC<AppProps> = ({ lang, texts }) => {
             onClick={() => setShowSettings(true)}
             variant="secondary"
             icon={<Settings2 size={18} />}
-            className="flex-1 h-12"
+            className="flex-1 h-12 whitespace-nowrap"
           >
-            {texts.settings}
+            {texts.settingsShort}
           </Button>
           <Button
             onClick={handleDownload}
             disabled={slicedImages.length === 0 || isProcessing}
             icon={<Download size={18} />}
-            className="flex-1 h-12"
+            className="flex-1 h-12 whitespace-nowrap"
           >
-            {texts.downloadAll}
+            {texts.downloadAllShort}
           </Button>
         </div>
       )}
